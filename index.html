@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#18233f" />
+  <meta name="description" content="Catálogo Profissional PWA para organizar fornecedores, catálogos em PDF, clientes, favoritos e orçamentos." />
+  <title>Catálogo Profissional</title>
+
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+
+  <!-- Bibliotecas JS escolhidas para esta versão -->
+  <link rel="stylesheet" href="https://releases.transloadit.com/uppy/v3.27.0/uppy.min.css" />
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <script src="https://cdn.jsdelivr.net/npm/dexie@4.0.8/dist/dexie.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js" defer></script>
+  <script src="https://releases.transloadit.com/uppy/v3.27.0/uppy.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/dayjs@1/locale/pt-br.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/zod@3.23.8/lib/index.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://unpkg.com/@phosphor-icons/web" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para o conteúdo principal</a>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Menu principal">
+      <div class="brand">
+        <img src="assets/icons/icon.svg" alt="" class="brand__icon" />
+        <div>
+          <strong>Catálogo</strong>
+          <span>Profissional</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Seções do aplicativo">
+        <button class="nav-item active" data-route="dashboard" type="button"><i class="ph ph-squares-four"></i><span>Painel</span></button>
+        <button class="nav-item" data-route="fornecedores" type="button"><i class="ph ph-buildings"></i><span>Fornecedores</span></button>
+        <button class="nav-item" data-route="catalogos" type="button"><i class="ph ph-file-pdf"></i><span>Catálogos</span></button>
+        <button class="nav-item" data-route="clientes" type="button"><i class="ph ph-users-three"></i><span>Clientes</span></button>
+        <button class="nav-item" data-route="favoritos" type="button"><i class="ph ph-star"></i><span>Favoritos</span></button>
+        <button class="nav-item" data-route="orcamentos" type="button"><i class="ph ph-receipt"></i><span>Orçamentos</span></button>
+      </nav>
+
+      <div class="sidebar-card">
+        <span class="eyebrow">Modo cliente</span>
+        <label class="switch">
+          <input id="clientModeToggle" type="checkbox" />
+          <span></span>
+        </label>
+        <p>Oculta áreas administrativas durante a apresentação.</p>
+      </div>
+    </aside>
+
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar__heading">
+          <div>
+            <p class="eyebrow">PWA privado de vendas</p>
+            <h1 id="pageTitle">Painel</h1>
+          </div>
+
+          <button
+            id="clientModeCompactButton"
+            class="client-mode-compact"
+            type="button"
+            aria-pressed="false"
+            aria-label="Ativar modo cliente"
+            title="Alternar entre modo vendedor e modo cliente"
+          >
+            <i class="ph ph-eye-slash" aria-hidden="true"></i>
+            <span>Modo cliente</span>
+          </button>
+        </div>
+
+        <div class="topbar__actions">
+          <label class="search-box" for="globalSearch">
+            <i class="ph ph-magnifying-glass"></i>
+            <input id="globalSearch" type="search" placeholder="Buscar fornecedor, catálogo, cliente ou tag" autocomplete="off" />
+          </label>
+          <button id="installButton" class="button button--primary" type="button" hidden>
+            <i class="ph ph-download-simple"></i>
+            Instalar app
+          </button>
+        </div>
+      </header>
+
+      <main id="conteudo" tabindex="-1">
+        <section id="dashboard" class="page active" aria-labelledby="dashboardTitle">
+          <div class="hero-card">
+            <div>
+              <p class="eyebrow">Fluxo de atendimento</p>
+              <h2 id="dashboardTitle">Organize PDFs, apresente ao cliente e gere orçamento</h2>
+              <p>Cadastre fornecedores, importe catálogos, marque favoritos e crie propostas rápidas para envio no WhatsApp.</p>
+            </div>
+            <img src="assets/icons/icon.svg" alt="" class="hero-card__icon" />
+          </div>
+
+          <div class="stats-grid" aria-label="Resumo do aplicativo">
+            <article class="stat-card"><span>Fornecedores</span><strong id="statFornecedores">0</strong></article>
+            <article class="stat-card"><span>Catálogos</span><strong id="statCatalogos">0</strong></article>
+            <article class="stat-card"><span>Clientes</span><strong id="statClientes">0</strong></article>
+            <article class="stat-card"><span>Favoritos</span><strong id="statFavoritos">0</strong></article>
+          </div>
+
+          <section class="card">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">Acesso rápido</p>
+                <h2>Catálogos recentes</h2>
+              </div>
+            </div>
+            <div id="recentCatalogs" class="catalog-grid empty-state">Nenhum catálogo adicionado ainda.</div>
+          </section>
+        </section>
+
+        <section id="fornecedores" class="page" aria-labelledby="fornecedoresTitle">
+          <div class="grid-2">
+            <form id="supplierForm" class="card form-card" data-private-area>
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">Cadastro</p>
+                  <h2 id="fornecedoresTitle">Novo fornecedor</h2>
+                </div>
+              </div>
+              <input type="hidden" id="supplierId" />
+              <label>Nome do fornecedor<input id="supplierName" type="text" placeholder="Ex.: Móveis Premium" required /></label>
+              <label>Categoria principal<input id="supplierCategory" type="text" placeholder="Ex.: Sofás, colchões, decoração" required /></label>
+              <label>Telefone / WhatsApp<input id="supplierPhone" type="tel" placeholder="Ex.: 71999999999" /></label>
+              <label>Observação interna<textarea id="supplierNotes" rows="4" placeholder="Condições, prazos, linhas principais..."></textarea></label>
+              <div class="form-actions">
+                <button class="button button--primary" type="submit"><i class="ph ph-floppy-disk"></i>Salvar fornecedor</button>
+                <button class="button button--ghost" type="reset" id="clearSupplierForm">Limpar</button>
+              </div>
+            </form>
+
+            <section class="card">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">Lista</p>
+                  <h2>Fornecedores cadastrados</h2>
+                </div>
+              </div>
+              <div id="supplierList" class="list empty-state">Nenhum fornecedor cadastrado.</div>
+            </section>
+          </div>
+        </section>
+
+        <section id="catalogos" class="page" aria-labelledby="catalogosTitle">
+          <div class="grid-2">
+            <form id="catalogForm" class="card form-card" data-private-area>
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">PDF</p>
+                  <h2 id="catalogosTitle">Adicionar catálogo</h2>
+                </div>
+              </div>
+              <input type="hidden" id="catalogId" />
+              <label>Fornecedor<select id="catalogSupplier" required></select></label>
+              <label>Título do catálogo<input id="catalogTitle" type="text" placeholder="Ex.: Linha Sala de Estar 2026" required /></label>
+              <label>Categoria<input id="catalogCategory" type="text" placeholder="Ex.: Sofás" required /></label>
+              <label>Tags de busca<input id="catalogTags" type="text" placeholder="Ex.: retrátil, sala, linho, bege" /></label>
+              <label>Observação interna<textarea id="catalogNotes" rows="3" placeholder="Prazo, disponibilidade, informação comercial..."></textarea></label>
+
+              <div class="upload-box">
+                <p><strong>PDF do catálogo</strong></p>
+                <div id="uppyDashboard"></div>
+                <input id="catalogFileFallback" type="file" accept="application/pdf" />
+                <small id="selectedPdfName">Nenhum PDF selecionado.</small>
+              </div>
+
+              <div class="form-actions">
+                <button class="button button--primary" type="submit"><i class="ph ph-upload-simple"></i>Salvar catálogo</button>
+                <button class="button button--ghost" type="reset" id="clearCatalogForm">Limpar</button>
+              </div>
+            </form>
+
+            <section class="card">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">Biblioteca</p>
+                  <h2>Catálogos disponíveis</h2>
+                </div>
+              </div>
+              <div id="catalogList" class="catalog-grid empty-state">Nenhum catálogo adicionado.</div>
+            </section>
+          </div>
+        </section>
+
+        <section id="clientes" class="page" aria-labelledby="clientesTitle">
+          <div class="grid-2">
+            <form id="clientForm" class="card form-card" data-private-area>
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">Atendimento</p>
+                  <h2 id="clientesTitle">Novo cliente</h2>
+                </div>
+              </div>
+              <input type="hidden" id="clientId" />
+              <label>Nome do cliente<input id="clientName" type="text" placeholder="Ex.: João Silva" required /></label>
+              <label>Telefone / WhatsApp<input id="clientPhone" type="tel" placeholder="Ex.: 71999999999" /></label>
+              <label>Observação<textarea id="clientNotes" rows="4" placeholder="Interesse, ambiente, medida, preferência..."></textarea></label>
+              <div class="form-actions">
+                <button class="button button--primary" type="submit"><i class="ph ph-user-plus"></i>Salvar cliente</button>
+                <button class="button button--ghost" type="reset" id="clearClientForm">Limpar</button>
+              </div>
+            </form>
+
+            <section class="card">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">Lista</p>
+                  <h2>Clientes cadastrados</h2>
+                </div>
+              </div>
+              <div id="clientList" class="list empty-state">Nenhum cliente cadastrado.</div>
+            </section>
+          </div>
+        </section>
+
+        <section id="favoritos" class="page" aria-labelledby="favoritosTitle">
+          <section class="card">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">Apresentação</p>
+                <h2 id="favoritosTitle">Favoritos por cliente</h2>
+              </div>
+            </div>
+            <div id="favoritesList" class="list empty-state">Nenhum favorito marcado.</div>
+          </section>
+        </section>
+
+        <section id="orcamentos" class="page" aria-labelledby="orcamentosTitle">
+          <div class="grid-2">
+            <form id="budgetForm" class="card form-card">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">Proposta</p>
+                  <h2 id="orcamentosTitle">Criar orçamento</h2>
+                </div>
+              </div>
+              <label>Cliente<select id="budgetClient" required></select></label>
+              <label>Produto / descrição<input id="budgetProduct" type="text" placeholder="Ex.: Sofá Retrátil Roma" required /></label>
+              <label>Fornecedor / catálogo<input id="budgetSource" type="text" placeholder="Ex.: Fornecedor A - Linha 2026" /></label>
+              <label>Valor<input id="budgetValue" type="number" min="0" step="0.01" placeholder="2990.00" required /></label>
+              <div class="form-actions">
+                <button class="button button--primary" type="button" id="addBudgetItem"><i class="ph ph-plus-circle"></i>Adicionar item</button>
+                <button class="button button--success" type="button" id="generateBudget"><i class="ph ph-file-pdf"></i>Gerar PDF</button>
+              </div>
+            </form>
+
+            <section class="card">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">Resumo</p>
+                  <h2>Itens do orçamento</h2>
+                </div>
+              </div>
+              <div id="budgetItems" class="list empty-state">Nenhum item adicionado.</div>
+              <div class="budget-total">Total: <strong id="budgetTotal">R$ 0,00</strong></div>
+              <button class="button button--whatsapp" type="button" id="sendWhatsapp"><i class="ph ph-whatsapp-logo"></i>Enviar resumo no WhatsApp</button>
+            </section>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer" aria-label="Créditos do aplicativo">
+        <div class="app-footer__author">
+          <img
+            src="assets/images/edivandro-lima.jpg"
+            alt="Foto de Edivandro Lima"
+            class="app-footer__photo"
+            loading="lazy"
+          />
+          <span>Desenvolvido por <strong>Edivandro Lima</strong></span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div id="pdfModal" class="modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pdfTitle" aria-describedby="pdfPageInfo">
+    <div id="pdfModalContent" class="modal__content" tabindex="-1">
+      <header class="modal__header">
+        <div class="modal__title-group">
+          <p class="eyebrow">Visualizador PDF.js</p>
+          <h2 id="pdfTitle">Catálogo</h2>
+          <span id="pdfPageInfo" class="sr-only" aria-live="polite">Preparando catálogo</span>
+        </div>
+        <button class="icon-button" id="closePdfModal" type="button" aria-label="Fechar visualizador de PDF">
+          <i class="ph ph-x" aria-hidden="true"></i>
+        </button>
+      </header>
+
+      <div class="pdf-toolbar" aria-label="Controles do visualizador de PDF">
+        <div class="pdf-toolbar__group pdf-toolbar__navigation" role="group" aria-label="Navegação entre páginas">
+          <button class="button button--ghost pdf-control" id="prevPage" type="button" aria-label="Abrir página anterior">
+            <i class="ph ph-caret-left" aria-hidden="true"></i>
+            <span>Anterior</span>
+          </button>
+
+          <div class="pdf-page-control" role="group" aria-label="Ir diretamente para uma página">
+            <label for="pdfPageInput">Página</label>
+            <input
+              id="pdfPageInput"
+              type="number"
+              min="1"
+              max="1"
+              step="1"
+              value="1"
+              inputmode="numeric"
+              autocomplete="off"
+              enterkeyhint="go"
+              aria-label="Digite o número da página"
+              title="Digite o número da página e pressione Enter ou Ir"
+            />
+            <span class="pdf-page-total">de <strong id="pdfPageTotal">1</strong></span>
+            <button
+              class="button button--primary pdf-page-go pdf-control"
+              id="pdfPageGo"
+              type="button"
+              aria-label="Abrir a página digitada"
+            >
+              Ir
+            </button>
+          </div>
+
+          <button class="button button--ghost pdf-control" id="nextPage" type="button" aria-label="Abrir próxima página">
+            <span>Próxima</span>
+            <i class="ph ph-caret-right" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="pdf-toolbar__group pdf-toolbar__zoom" role="group" aria-label="Controles de zoom">
+          <button class="icon-button pdf-control" id="pdfZoomOut" type="button" aria-label="Diminuir zoom">
+            <i class="ph ph-minus" aria-hidden="true"></i>
+          </button>
+          <output id="pdfZoomValue" class="pdf-zoom-value" aria-live="polite" aria-label="Nível de zoom atual">100%</output>
+          <button class="icon-button pdf-control" id="pdfZoomIn" type="button" aria-label="Aumentar zoom">
+            <i class="ph ph-plus" aria-hidden="true"></i>
+          </button>
+          <button class="button button--ghost pdf-control" id="pdfZoomReset" type="button" aria-label="Redefinir zoom e ajustar PDF à largura disponível">
+            <i class="ph ph-arrows-out-line-horizontal" aria-hidden="true"></i>
+            <span>Ajustar</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="pdfViewer" class="pdf-viewer" tabindex="0" aria-label="Área de visualização do catálogo em PDF">
+        <div id="pdfStatus" class="pdf-status" role="status" aria-live="polite" aria-atomic="true">
+          <span id="pdfStatusSpinner" class="pdf-spinner" aria-hidden="true"></span>
+          <span id="pdfStatusText">Preparando catálogo…</span>
+        </div>
+        <canvas id="pdfCanvas" tabindex="0" aria-label="Página renderizada do catálogo em PDF"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
