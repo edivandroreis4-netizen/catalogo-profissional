@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "catalogo-profissional-";
-const CACHE_NAME = `${CACHE_PREFIX}v1.2.4`;
+const CACHE_NAME = `${CACHE_PREFIX}v1.2.5`;
 
 const APP_SHELL = [
   "./",

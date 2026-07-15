@@ -718,19 +718,11 @@ body.client-mode .hero-card {
   border-color: rgba(15, 143, 98, 0.35);
 }
 
+/* O estado do modo cliente é mostrado nos controles reais da interface.
+   Não usamos aviso flutuante para evitar cobrir rodapé, cards ou navegação. */
 body.client-mode::before {
-  content: "Modo cliente ativo";
-  position: fixed;
-  z-index: 120;
-  left: 50%;
-  bottom: 1rem;
-  transform: translateX(-50%);
-  padding: 0.7rem 1rem;
-  border-radius: 999px;
-  background: var(--success);
-  color: #fff;
-  font-weight: 800;
-  box-shadow: var(--shadow);
+  display: none !important;
+  content: none;
 }
 
 @media (max-width: 1050px) {
@@ -1679,7 +1671,7 @@ body.modal-open {
 }
 
 /* =========================================================
-   Modo cliente responsivo — versão 1.2.4
+   Modo cliente responsivo — versão 1.2.5
    Controle reposicionado no cabeçalho para não cobrir o rodapé.
    ========================================================= */
 
@@ -1812,3 +1804,35 @@ body.modal-open {
   }
 }
 
+
+
+/* =========================================================
+   Ajustes de estabilidade — versão 1.2.5
+   ========================================================= */
+
+#installButton[hidden] {
+  display: none !important;
+}
+
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  #installButton {
+    display: none !important;
+  }
+}
+
+.sidebar-card.is-active {
+  border-color: rgba(15, 143, 98, 0.38);
+  background: linear-gradient(180deg, rgba(15, 143, 98, 0.08), rgba(255, 255, 255, 0.92));
+}
+
+.sidebar-card.is-active .eyebrow {
+  color: #08734f;
+}
+
+.sidebar-card.is-active .switch span {
+  box-shadow: 0 0 0 3px rgba(15, 143, 98, 0.12);
+}
+
+.upload-box small {
+  overflow-wrap: anywhere;
+}

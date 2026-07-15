@@ -584,11 +584,18 @@ function setupClientMode() {
   const compactButton = $("#clientModeCompactButton");
   const compactLabel = compactButton?.querySelector("span");
   const compactIcon = compactButton?.querySelector("i");
+  const sidebarCard = $("#clientModeSidebarCard");
+  const sidebarLabel = $("#clientModeSidebarLabel");
   const storageKey = "catalogoProfissionalClientMode";
 
   function applyClientMode(enabled, { announce = false } = {}) {
     document.body.classList.toggle("client-mode", enabled);
     toggle.checked = enabled;
+    sidebarCard?.classList.toggle("is-active", enabled);
+
+    if (sidebarLabel) {
+      sidebarLabel.textContent = enabled ? "Modo cliente ativo" : "Modo cliente";
+    }
 
     if (compactButton) {
       compactButton.classList.toggle("is-active", enabled);
@@ -630,9 +637,13 @@ function setupUppy() {
   const fallbackInput = $("#catalogFileFallback");
   const selectedPdfName = $("#selectedPdfName");
 
-  fallbackInput.addEventListener("change", (event) => {
+  fallbackInput.addEventListener("change", async (event) => {
     const file = event.target.files?.[0];
-    setSelectedPdf(file);
+    const accepted = await setSelectedPdf(file);
+
+    if (!accepted) {
+      fallbackInput.value = "";
+    }
   });
 
   if (!window.Uppy) {
@@ -646,12 +657,16 @@ function setupUppy() {
     restrictions: {
       maxNumberOfFiles: 1,
       maxFileSize: APP_CONFIG.MAX_PDF_SIZE,
-      allowedFileTypes: ["application/pdf"]
+      allowedFileTypes: [".pdf", "application/pdf"]
     },
     locale: {
       strings: {
         dropPasteFiles: "Arraste o PDF ou %{browseFiles}",
-        browseFiles: "toque para selecionar"
+        browseFiles: "toque para selecionar",
+        exceedsSize: "%{file} excede o limite permitido de %{size}",
+        youCanOnlyUploadFileTypes: "Selecione apenas arquivos PDF.",
+        youCanOnlyUploadX: "Selecione apenas %{smart_count} arquivo.",
+        failedToUpload: "Falha ao adicionar %{file}."
       }
     }
   });
@@ -661,13 +676,21 @@ function setupUppy() {
     target: "#uppyDashboard",
     height: 250,
     proudlyDisplayPoweredByUppy: false,
-    note: "Apenas PDF até 40MB. O arquivo fica salvo localmente no navegador."
+    note: `PDF de até ${APP_CONFIG.MAX_PDF_SIZE_MB} MB, conforme o espaço disponível no dispositivo.`
   });
 
   $("#uppyDashboard").closest(".upload-box")?.classList.add("uppy-ready");
 
-  uppyInstance.on("file-added", (file) => {
-    setSelectedPdf(file.data);
+  uppyInstance.on("file-added", async (file) => {
+    const accepted = await setSelectedPdf(file.data);
+
+    if (!accepted && uppyInstance.getFile(file.id)) {
+      uppyInstance.removeFile(file.id);
+    }
+  });
+
+  uppyInstance.on("restriction-failed", (_file, error) => {
+    notify(error?.message || "O arquivo não atende aos requisitos de upload.", "error");
   });
 
   uppyInstance.on("file-removed", () => {
@@ -677,22 +700,71 @@ function setupUppy() {
   });
 }
 
-function setSelectedPdf(file) {
-  if (!file) return;
+async function hasStorageForPdf(file) {
+  if (!navigator.storage?.estimate) return true;
 
-  if (file.type !== "application/pdf") {
+  try {
+    const { quota = 0, usage = 0 } = await navigator.storage.estimate();
+    if (!quota) return true;
+
+    const available = Math.max(0, quota - usage);
+    const required = Math.ceil(
+      file.size * APP_CONFIG.STORAGE_OVERHEAD_FACTOR + APP_CONFIG.STORAGE_SAFETY_MARGIN
+    );
+
+    if (available < required) {
+      notify(
+        `Espaço insuficiente para salvar este PDF. Disponível: ${formatFileSize(available)}. Necessário aproximadamente: ${formatFileSize(required)}.`,
+        "error"
+      );
+      return false;
+    }
+  } catch (error) {
+    console.warn("Não foi possível estimar o armazenamento disponível.", error);
+  }
+
+  return true;
+}
+
+async function requestPersistentStorageForLargePdf(file) {
+  if (file.size < APP_CONFIG.LARGE_PDF_WARNING_SIZE || !navigator.storage?.persist) return;
+
+  try {
+    const alreadyPersistent = await navigator.storage.persisted?.();
+    if (!alreadyPersistent) await navigator.storage.persist();
+  } catch (error) {
+    console.warn("Não foi possível solicitar armazenamento persistente.", error);
+  }
+}
+
+async function setSelectedPdf(file) {
+  if (!file) return false;
+
+  const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+
+  if (!isPdf) {
     notify("Selecione apenas arquivos PDF.", "error");
-    return;
+    return false;
   }
 
   if (file.size > APP_CONFIG.MAX_PDF_SIZE) {
-    notify("O PDF precisa ter no máximo 40MB nesta versão.", "error");
-    return;
+    notify(`O PDF precisa ter no máximo ${APP_CONFIG.MAX_PDF_SIZE_MB} MB.`, "error");
+    return false;
   }
+
+  if (!(await hasStorageForPdf(file))) return false;
+
+  await requestPersistentStorageForLargePdf(file);
 
   state.selectedPdfFile = file;
   state.selectedPdfName = file.name;
   $("#selectedPdfName").textContent = `${file.name} • ${formatFileSize(file.size)}`;
+
+  if (file.size >= APP_CONFIG.LARGE_PDF_WARNING_SIZE) {
+    notify("PDF grande selecionado. O salvamento e a primeira abertura podem levar alguns segundos.", "info");
+  }
+
+  return true;
 }
 
 function clearSelectedPdf() {
@@ -802,16 +874,27 @@ async function handleCatalogSubmit(event) {
     data.fileSize = state.selectedPdfFile.size;
   }
 
-  if (id) {
-    await db.catalogos.update(Number(id), data);
-    notify("Catálogo atualizado com sucesso.");
-  } else {
-    await db.catalogos.add({ ...data, criadoEm: nowISO() });
-    notify("Catálogo salvo com sucesso.");
-  }
+  try {
+    if (id) {
+      await db.catalogos.update(Number(id), data);
+      notify("Catálogo atualizado com sucesso.");
+    } else {
+      await db.catalogos.add({ ...data, criadoEm: nowISO() });
+      notify("Catálogo salvo com sucesso.");
+    }
 
-  clearCatalogForm();
-  await refreshState();
+    clearCatalogForm();
+    await refreshState();
+  } catch (error) {
+    console.error("Erro ao salvar catálogo:", error);
+
+    if (error?.name === "QuotaExceededError" || /quota|storage/i.test(error?.message || "")) {
+      notify("Não há espaço suficiente no dispositivo para salvar este PDF. Remova catálogos antigos ou libere armazenamento e tente novamente.", "error");
+      return;
+    }
+
+    notify("Não foi possível salvar o catálogo. Verifique o arquivo e tente novamente.", "error");
+  }
 }
 
 function clearSupplierForm() {
@@ -1172,25 +1255,71 @@ function sendBudgetWhatsapp() {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
+function isStandalonePwa() {
+  return window.matchMedia?.("(display-mode: standalone)").matches
+    || window.matchMedia?.("(display-mode: fullscreen)").matches
+    || window.navigator.standalone === true
+    || document.referrer.startsWith("android-app://");
+}
+
 function setupPwaInstall() {
   const installButton = $("#installButton");
+  const storageKey = APP_CONFIG.PWA_INSTALL_STORAGE_KEY;
+
+  const hideInstallButton = () => {
+    installButton.hidden = true;
+    installButton.setAttribute("aria-hidden", "true");
+  };
+
+  const showInstallButton = () => {
+    installButton.hidden = false;
+    installButton.removeAttribute("aria-hidden");
+  };
+
+  const markAsInstalled = () => {
+    localStorage.setItem(storageKey, "true");
+    state.deferredInstallPrompt = null;
+    hideInstallButton();
+  };
+
+  const hasInstalledFlag = localStorage.getItem(storageKey) === "true";
+
+  if (isStandalonePwa()) {
+    markAsInstalled();
+  } else if (hasInstalledFlag) {
+    hideInstallButton();
+  }
 
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
+
+    if (isStandalonePwa() || localStorage.getItem(storageKey) === "true") {
+      hideInstallButton();
+      return;
+    }
+
     state.deferredInstallPrompt = event;
-    installButton.hidden = false;
+    showInstallButton();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    markAsInstalled();
+    notify("Aplicativo instalado com sucesso.");
   });
 
   installButton.addEventListener("click", async () => {
-    if (!state.deferredInstallPrompt) return;
+    if (!state.deferredInstallPrompt) {
+      hideInstallButton();
+      return;
+    }
 
     state.deferredInstallPrompt.prompt();
     const choice = await state.deferredInstallPrompt.userChoice;
     state.deferredInstallPrompt = null;
-    installButton.hidden = true;
+    hideInstallButton();
 
     if (choice.outcome === "accepted") {
-      notify("Aplicativo instalado com sucesso.");
+      markAsInstalled();
     }
   });
 

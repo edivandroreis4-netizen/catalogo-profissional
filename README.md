@@ -1,10 +1,10 @@
-# Catálogo Profissional — versão 1.2.4
+# Catálogo Profissional — versão 1.2.5
 
 PWA privado para organizar catálogos em PDF de fornecedores, apresentar produtos aos clientes, marcar favoritos e gerar orçamentos.
 
 ## Compatibilidade com a versão anterior
 
-A versão 1.2.4 mantém:
+A versão 1.2.5 mantém:
 
 - o banco `CatalogoProfissionalDB`;
 - o esquema Dexie na versão `1`;
@@ -22,9 +22,9 @@ A atualização não apaga os dados existentes do navegador.
 - Rodapé com foto e assinatura compactado no celular.
 - Pilha de fontes alterada para fontes nativas do sistema.
 - Uppy configurado para herdar a fonte do aplicativo, eliminando requisições quebradas para arquivos Inter `.woff2`.
-- Cache do PWA atualizado para `catalogo-profissional-v1.2.4`.
+- Cache do PWA atualizado para `catalogo-profissional-v1.2.5`.
 
-## Melhorias acumuladas até a versão 1.2.4
+## Melhorias acumuladas até a versão 1.2.5
 
 ### Visualizador de PDF
 
@@ -63,7 +63,7 @@ A atualização não apaga os dados existentes do navegador.
 
 ### PWA e cache
 
-- Cache atualizado para `catalogo-profissional-v1.2.4`.
+- Cache atualizado para `catalogo-profissional-v1.2.5`.
 - Exclusão automática dos caches antigos do mesmo aplicativo.
 - Navegação com estratégia `network-first` e fallback offline.
 - Recursos estáticos com estratégia `cache-first`.
@@ -87,7 +87,7 @@ A atualização não apaga os dados existentes do navegador.
 ## Estrutura principal
 
 ```text
-catalogo-profissional-v1.2.4/
+catalogo-profissional-v1.2.5/
 ├── assets/
 │   ├── icons/
 │   └── images/
@@ -120,7 +120,7 @@ Não abra apenas clicando duas vezes em `index.html`, porque módulos ES, servic
 3. Recarregue a página uma vez para o novo service worker ser instalado.
 4. Feche completamente o aplicativo instalado.
 5. Abra novamente pelo ícone da tela inicial.
-6. Confirme no DevTools, em **Application → Cache Storage**, que existe o cache `catalogo-profissional-v1.2.4`.
+6. Confirme no DevTools, em **Application → Cache Storage**, que existe o cache `catalogo-profissional-v1.2.5`.
 7. Confirme que caches antigos `catalogo-profissional-v1.1.0` foram removidos.
 8. Ative o modo offline no DevTools e recarregue para testar o app shell.
 
@@ -137,7 +137,7 @@ Durante testes locais, se o navegador insistir em uma versão antiga:
 
 - As bibliotecas externas continuam carregadas por CDN e são armazenadas pelo service worker após a primeira abertura online.
 - Os PDFs permanecem salvos apenas no navegador/dispositivo atual.
-- O limite recomendado por PDF permanece em 40 MB.
+- Cada PDF pode ter até 200 MB, desde que exista armazenamento suficiente no dispositivo. Arquivos grandes podem levar mais tempo para salvar e abrir.
 - Sincronização entre vendedores ainda exige uma futura integração com Supabase.
 
 ## Crédito
@@ -160,4 +160,16 @@ Durante testes locais, se o navegador insistir em uma versão antiga:
 - O estado ativo continua identificado pela cor verde, pelo ícone, por `aria-pressed` e pelo `aria-label`.
 - A mesma chave do `localStorage` e o mesmo controle lateral foram preservados.
 - O IndexedDB e todos os dados existentes permanecem compatíveis.
-- Cache do PWA atualizado para `catalogo-profissional-v1.2.4`.
+- Cache do PWA atualizado para `catalogo-profissional-v1.2.5`.
+
+
+## Versão 1.2.5
+
+- remove o aviso flutuante do modo cliente para não cobrir o rodapé;
+- mantém o estado ativo visível no controle lateral e no botão compacto;
+- oculta o botão **Instalar app** em execução standalone e após o evento de instalação;
+- registra localmente que o PWA foi instalado para não voltar a oferecer a instalação no mesmo navegador;
+- aumenta o limite de PDF de 40 MB para 200 MB;
+- verifica o armazenamento disponível antes de aceitar arquivos grandes;
+- solicita armazenamento persistente quando suportado;
+- trata falhas de cota do IndexedDB com mensagens claras.
